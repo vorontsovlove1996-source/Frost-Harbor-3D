@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Морозная Гавань — планировка квартала</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9aaebc;color:#f1f5f7;font-family:system-ui,sans-serif}#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{position:fixed;z-index:2;background:#111c28e8;border:1px solid #ffffff24;border-radius:12px;padding:10px 12px;backdrop-filter:blur(8px)}.brand{top:12px;left:12px}.brand b{display:block;font-size:13px;letter-spacing:.08em}.brand small{font-size:11px;color:#c5d1d8}.controls{top:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}button{background:#263b4b;color:#fff;border:1px solid #ffffff30;border-radius:8px;padding:9px 11px;font-size:12px}.legend{bottom:12px;left:12px;font-size:11px;line-height:1.55}.legend span{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}@media(max-width:650px){.controls{top:76px;left:12px;right:12px;max-width:none;justify-content:flex-start}.legend{max-width:calc(100% - 24px);font-size:10px}}
+</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
+<div id="view"></div><div class="panel brand"><b>FROST HARBOR · BLOCKOUT 01</b><small>Старый квартал · схема улиц и городских блоков</small></div>
+<div class="panel controls"><button id="top">План сверху</button><button id="street">С уровня улицы</button><button id="angled">Общий вид</button><button id="labels">Подписи: вкл.</button></div>
+<div class="panel legend"><span style="background:#b6c1c3"></span>Здания · <span style="background:#333d43"></span>Проезжая часть · <span style="background:#71818a"></span>Переулки и площади · <span style="background:#426477"></span>Вода<br>Черновая топология: плотная сетка кварталов, диагональная связующая улица, внутренние дворы и набережная.</div>
+<script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aafbd);scene.fog=new THREE.Fog(0x9aafbd,110,260);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,600);camera.position.set(58,72,78);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.querySelector('#view').appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,3,0);controls.maxPolarAngle=Math.PI*.49;controls.minDistance=12;controls.maxDistance=190;
+scene.add(new THREE.HemisphereLight(0xe4efff,0x59616a,1.8));const sun=new THREE.DirectionalLight(0xffe1c0,2.1);sun.position.set(-45,80,40);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const M={ground:new THREE.MeshStandardMaterial({color:0xcbd0ce,roughness:1}),road:new THREE.MeshStandardMaterial({color:0x303a40,roughness:.98}),walk:new THREE.MeshStandardMaterial({color:0x858d8e,roughness:1}),water:new THREE.MeshStandardMaterial({color:0x426477,roughness:.38}),block:[0x80675b,0x9a8776,0x6d7372,0xa18f7d,0x77706a].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95})),roof:new THREE.MeshStandardMaterial({color:0x454b4d,roughness:.9}),snow:new THREE.MeshStandardMaterial({color:0xe5e9e8,roughness:1}),plaza:new THREE.MeshStandardMaterial({color:0x71818a,roughness:1}),green:new THREE.MeshStandardMaterial({color:0x778477,roughness:1})};
+const city=new THREE.Group();scene.add(city);const labels=new THREE.Group();scene.add(labels);
+function box(p,x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+function road(x,z,w,d,mat=M.road){box(city,x,.015,z,w,.12,d,mat)}
+function label(t,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#172632d9';g.fillRect(0,0,512,128);g.strokeStyle='#e7e1d4';g.lineWidth=5;g.strokeRect(4,4,504,120);g.fillStyle='#fff';g.font='bold 34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,64);const tex=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));s.position.set(x,15,z);s.scale.set(15,3.75,1);labels.add(s)}
+// Base terrain and west-side waterfront.
+box(city,0,-.55,0,150,.8,150,M.ground);box(city,-69,-.1,0,14,.18,150,M.water);road(-61,0,2,150,M.walk);
+// Main street grid, with variable block lengths and a diagonal connector.
+for(const x of [-43,-17,9,35,61])road(x,0,5,132,M.road);
+for(const z of [-55,-29,-3,23,49])road(0,z,132,5,M.road);
+const diag=new THREE.Mesh(new THREE.BoxGeometry(7,.14,178),M.road);diag.position.set(0,.1,0);diag.rotation.y=-.43;city.add(diag);
+// Sidewalk strips on both sides of principal streets.
+for(const x of [-46,-40,-20,-14,6,12,32,38,58,64])road(x,0,1.15,132,M.walk);
+for(const z of [-58,-52,-32,-26,-6,0,20,26,46,52])road(0,z,132,1.15,M.walk);
+// Blocks are split into building footprints and open inner courtyards.
+const xs=[-30,-4,22,48],zs=[-42,-16,10,36];
+let n=0;for(const x of xs)for(const z of zs){const w=18+(n%3)*2,d=17+((n+1)%3)*2;const h=10+(n%4)*2.5;const mat=M.block[n%M.block.length];box(city,x,0,z,w,h,d,mat);box(city,x,h,z,w+.45,.45,d+.45,M.roof);box(city,x,h+.23,z,w*.82,.12,d*.82,M.snow);
+ // courtyard cut-in is represented as a recessed open rectangle on selected blocks
+ if(n%2===0){box(city,x,0,z,w*.38,.08,d*.38,M.green);for(const q of [-1,1]){box(city,x+q*w*.25,.1,z,.35,.2,d*.48,M.walk);}}
+ // small roof volumes make skyline less repetitive
+ if(n%3===0)box(city,x-w*.22,h+.45,z+d*.18,3,2.4,3,mat);
+ n++;}
+ // Market square and public courtyard as intentional open spaces.
+box(city,22,.04,-3,18,.16,18,M.plaza);for(const x of [15,29])for(const z of [-10,4])box(city,x,.14,z,1.2,.2,1.2,M.snow);
+box(city,48,.04,49,22,.16,14,M.plaza);
+// A narrow service lane links inner courtyards to the main street.
+road(-4,23,3.2,25,M.plaza);road(9,36,22,3.2,M.plaza);
+// Waterfront warehouses and a short bridge connection.
+for(let z=-42;z<=36;z+=26){box(city,-52,0,z,12,9,18,M.block[2]);box(city,-52,9,z,12,.35,18,M.roof);}
+box(city,-60,.08,49,28,.25,7,M.walk);box(city,-68,.12,49,20,.28,5,M.walk);
+// Curbs, sparse trees, and snow drifts to give scale without hiding block structure.
+for(const x of [-47,-21,5,31,57])for(const z of [-57,-31,-5,21,47]){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2.8,7),new THREE.MeshStandardMaterial({color:0x554437}));trunk.position.set(x,1.4,z);city.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M.snow);crown.scale.set(1.3,.18,1.3);crown.position.set(x,2.85,z);city.add(crown);}
+label('СТАРЫЙ КВАРТАЛ',-5,-45);label('ТОРГОВАЯ ПЛОЩАДЬ',22,-3);label('НАБЕРЕЖНАЯ',-54,58);label('СЛУЖЕБНЫЕ ПРОЕЗДЫ',38,35);
+let showLabels=true;document.querySelector('#labels').onclick=()=>{showLabels=!showLabels;labels.visible=showLabels;document.querySelector('#labels').textContent='Подписи: '+(showLabels?'вкл.':'выкл.')};
+document.querySelector('#top').onclick=()=>{camera.position.set(0,145,.01);controls.target.set(0,0,0);controls.update()};
+document.querySelector('#street').onclick=()=>{camera.position.set(-3,7,48);controls.target.set(-3,6,0);controls.update()};
+document.querySelector('#angled').onclick=()=>{camera.position.set(58,72,78);controls.target.set(0,3,0);controls.update()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+</script></body></html>
