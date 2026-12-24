@@ -21,42 +21,93 @@ const city=new THREE.Group();scene.add(city);
 function box(p,x,y,z,w,h,d,m,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
 function cyl(p,x,y,z,r,h,m){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,10),m);o.position.set(x,y+h/2,z);o.castShadow=true;p.add(o);return o}
 function building(x,z,w,d,floors,facade,front,kind='row'){
- const g=new THREE.Group();g.position.set(x,0,z);city.add(g);const h=floors*3.35;
- box(g,0,.0,0,w,.65,d,mats.stone);box(g,0,.65,0,w,h,d,facade);
- // basement courses and cornice
- box(g,0,1.05,front*(d/2+.11),w,.22,.22,mats.dark);
- for(let y=3.45;y<h;y+=3.35)box(g,0,y,front*(d/2+.08),w+.18,.13,.16,mats.stone);
- box(g,0,h+.12,0,w+.55,.32,d+.55,mats.dark);box(g,0,h+.34,0,w+.2,.14,d+.2,mats.snow);
- // parapet and snow-loaded roof
- box(g,0,h+.48,0,w-.7,.22,d-.7,mats.roof);box(g,0,h+.62,0,w-.8,.12,d-.8,mats.snow);
- // facade windows: consistent grid, recessed surrounds, sills, lintels
- const cols=Math.max(2,Math.floor(w/2.65));
+ const g=new THREE.Group();g.position.set(x,0,z);city.add(g);
+ const h=floors*3.35,seed=Math.abs(Math.round(x*7+z*11)),variant=seed%5;
+ const stone=variant%2?mats.stone:mats.walk;
+ // Slightly irregular footprint, raised masonry plinth and main wall.
+ const sideInset=variant===2?-.35:0;
+ box(g,0,0,0,w,.72,d,mats.stone);
+ box(g,0,.72,0,w,h,d,facade);
+ box(g,0,1.02,front*(d/2+.12),w,.24,.22,mats.dark);
+ // Uneven floor bands and a strong cornice distinguish each property.
+ for(let f=1;f<floors;f++){
+  const yy=.72+f*3.35;
+  if((f+variant)%3!==1)box(g,0,yy,front*(d/2+.10),w+.18,.13,.18,stone);
+ }
+ box(g,0,h+.12,0,w+.7,.34,d+.65,mats.dark);
+ box(g,0,h+.34,0,w+.35,.16,d+.35,mats.snow);
+ // Roof silhouettes: flat parapet, mansard-like stepped roof, or pitched cap.
+ if(kind==='mansard'||variant===1){
+  box(g,0,h+.48,0,w-.35,.55,d-.35,mats.roof);
+  box(g,0,h+.82,0,w-.85,.18,d-.85,mats.snow);
+  box(g,0,h+1.02,0,w*.72,.42,d*.72,mats.roof);
+ }else if(kind==='gable'||variant===4){
+  box(g,0,h+.52,0,w-.5,.2,d-.5,mats.roof);
+  const ridge=box(g,0,h+.78,0,w-.15,.18,d*.58,mats.roof);ridge.rotation.x=.16;
+  box(g,0,h+.94,0,w-.3,.12,d-.3,mats.snow);
+ }else{
+  box(g,0,h+.48,0,w-.7,.22,d-.7,mats.roof);
+  box(g,0,h+.62,0,w-.8,.12,d-.8,mats.snow);
+ }
+ // Facade rhythm changes with frontage width and building type.
+ const cols=Math.max(2,Math.floor(w/(variant===3?3.15:2.45)));
  for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){
-  const xx=-w/2+(c+.5)*w/cols, yy=1.55+f*3.35;
-  const ww=f===0&&kind==='shop'?1.65:1.02, wh=f===0&&kind==='shop'?2.35:1.55;
-  box(g,xx,yy,front*(d/2+.055),ww+.22,wh+.22,.12,mats.dark,false);
-  box(g,xx,yy+.02,front*(d/2+.13),ww,wh,.06,(f===0&&kind==='shop')?mats.warm:((c+f)%5===0?mats.warm:mats.glass),false);
-  box(g,xx,yy-wh/2-.16,front*(d/2+.17),ww+.3,.16,.28,mats.stone);
-  box(g,xx,yy+wh/2+.15,front*(d/2+.17),ww+.28,.14,.24,mats.stone);
-  if(f>0){box(g,xx,yy,front*(d/2+.24),.07,wh,.08,mats.dark,false)}
+  const xx=-w/2+(c+.5)*w/cols,yy=1.62+f*3.35;
+  const shopFloor=f===0&&(kind==='shop'||kind==='corner');
+  const ww=shopFloor?Math.min(2.2,w/cols*.82):(variant===3?1.18:.96);
+  const wh=shopFloor?2.45:(variant===0?1.72:1.48);
+  box(g,xx,yy,front*(d/2+.055),ww+.25,wh+.25,.13,mats.dark,false);
+  box(g,xx,yy+.02,front*(d/2+.135),ww,wh,.06,shopFloor?mats.warm:((seed+c*3+f)%9===0?mats.warm:mats.glass),false);
+  box(g,xx,yy-wh/2-.16,front*(d/2+.18),ww+.32,.16,.28,mats.stone);
+  box(g,xx,yy+wh/2+.16,front*(d/2+.18),ww+.28,.13,.22,mats.stone);
+  if(!shopFloor&&variant!==2){box(g,xx,yy,front*(d/2+.23),.065,wh,.07,mats.dark,false);}
+  // Occasional shallow bay windows break the flat wall plane.
+  if(f>0&&variant===0&&c===Math.floor(cols/2)){
+   box(g,xx,yy,front*(d/2+.34),ww*.78,wh*.78,.42,facade);
+   box(g,xx,yy,front*(d/2+.57),ww*.72,wh*.68,.06,mats.glass,false);
+   box(g,xx,yy-wh*.42,front*(d/2+.57),ww*.9,.12,.18,mats.stone);
+  }
+  // Small iron balconies on selected upper windows.
+  if(f>1&&(seed+c+f)%7===0){
+   box(g,xx,yy-wh*.48,front*(d/2+.52),ww+.25,.09,.58,mats.metal);
+   box(g,xx,yy-wh*.15,front*(d/2+.77),ww+.25,.07,.07,mats.metal);
+   for(let q=-1;q<=1;q++)box(g,xx+q*ww*.34,yy-wh*.32,front*(d/2+.77),.055,.34,.055,mats.metal);
+  }
  }
- // vertical brick piers and corner quoins
- for(let x0=-w/2+.18;x0<=w/2-.1;x0+=w/2-.18)box(g,x0,h/2,front*(d/2+.12),.22,h-.3,.2,mats.dark);
- if(kind==='shop'){
-  box(g,0,3.05,front*(d/2+.22),w*.82,.42,.3,mats.wood);
-  box(g,0,3.31,front*(d/2+.4),w*.78,.06,.04,mats.warm,false);
-  // striped awning
-  box(g,0,2.65,front*(d/2+.56),w*.86,.13,.8,mats.wood);
-  for(let a=-w*.4;a<w*.4;a+=.7)box(g,a,2.65,front*(d/2+.58),.035,.15,.82,mats.snow,false);
+ // Masonry pilasters, but with different spacing and corner treatment.
+ const pierCount=variant===3?3:2;
+ for(let i=0;i<=pierCount;i++){
+  const px=-w/2+i*w/pierCount;
+  box(g,px,h/2,front*(d/2+.12),.18,h-.28,.2,stone);
  }
- // attached fire escape on selected upper facade
- if(kind==='fire'){
-  for(let f=1;f<floors;f+=2){const yy=1.2+f*3.35;box(g,0,yy,front*(d/2+.72),w*.68,.13,1.05,mats.metal);box(g,-w*.34,yy+.48,front*(d/2+.72),.09,.95,.09,mats.metal);box(g,w*.34,yy+.48,front*(d/2+.72),.09,.95,.09,mats.metal);box(g,0,yy+.92,front*(d/2+.72),w*.68,.08,.09,mats.metal)}
-  // ladder
-  box(g,w*.39,h*.47,front*(d/2+.72),.12,h*.75,.12,mats.metal);
+ if(kind==='shop'||kind==='corner'){
+  box(g,0,3.18,front*(d/2+.23),w*.84,.42,.3,mats.wood);
+  box(g,0,3.43,front*(d/2+.4),w*.8,.06,.04,mats.warm,false);
+  box(g,0,2.63,front*(d/2+.56),w*.88,.13,.8,mats.wood);
+  for(let q=-w*.4;q<w*.4;q+=.65)box(g,q,2.63,front*(d/2+.58),.035,.15,.82,mats.snow,false);
+  // Recessed entrance offset from the centre.
+  const doorX=variant%2?w*.27:-w*.27;
+  box(g,doorX,1.05,front*(d/2+.16),.92,2.1,.12,mats.wood);
+  box(g,doorX,1.12,front*(d/2+.24),.62,1.55,.04,mats.dark,false);
  }
- // roof chimneys
- for(let q=-1;q<=1;q+=2){box(g,q*w*.32,h+.82,0,.8,1.35,.8,mats.brick[1]);box(g,q*w*.32,h+1.52,0,1,.12,1,mats.snow)}
+ if(kind==='fire'||variant===2){
+  for(let f=1;f<floors;f+=2){
+   const yy=1.2+f*3.35;
+   box(g,0,yy,front*(d/2+.72),w*.62,.13,1.05,mats.metal);
+   box(g,-w*.31,yy+.43,front*(d/2+.72),.08,.86,.08,mats.metal);
+   box(g,w*.31,yy+.43,front*(d/2+.72),.08,.86,.08,mats.metal);
+   box(g,0,yy+.86,front*(d/2+.72),w*.62,.07,.08,mats.metal);
+  }
+  box(g,w*.38,h*.46,front*(d/2+.72),.12,h*.72,.12,mats.metal);
+ }
+ // Roof furniture and chimneys are deliberately asymmetric.
+ const chimneyX=variant%2?-w*.3:w*.28;
+ box(g,chimneyX,h+.78,-d*.18,.85,1.25,.85,mats.brick[(seed+1)%mats.brick.length]);
+ box(g,chimneyX,h+1.43,-d*.18,1.05,.12,1.05,mats.snow);
+ if(kind==='corner'){
+  // Taller corner bay/turret-like mass, visible at the end of a block.
+  box(g,w*.38,h*.2,front*(d/2+.24),1.1,h*.42,.42,facade);
+ }
  return g;
 }
 // continuous road and raised-but-flush sidewalks
@@ -71,14 +122,23 @@ function placeStreetBuilding(side,z,w,floors,facade,kind){
  return g;
 }
 const streetLots=[
- [-54,13,4,mats.brick[0],'fire'],[-36,12,4,mats.brick[1],'shop'],
- [-18,13,5,mats.stone,'row'],[0,13,4,mats.brick[2],'fire'],
- [18,12,4,mats.brick[3],'shop'],[36,13,5,mats.brick[0],'row'],
- [54,13,3,mats.stone,'shop']
+ // [street position, frontage width, floors, material, architectural type]
+ [-57,10,3,mats.brick[0],'shop'],
+ [-43,15,5,mats.brick[1],'fire'],
+ [-26,9,4,mats.stone,'mansard'],
+ [-10,16,6,mats.brick[2],'row'],
+ [8,11,3,mats.brick[3],'corner'],
+ [25,14,4,mats.brick[0],'fire'],
+ [42,9,5,mats.stone,'gable'],
+ [57,15,3,mats.brick[1],'shop']
 ];
-for(const lot of streetLots){
- placeStreetBuilding(-1,lot[0],lot[1],lot[2],lot[3],lot[4]);
- placeStreetBuilding(1,lot[0]+(lot[0]%2?3:-3),lot[1],Math.max(3,lot[2]-1),lot[3],lot[4]==='fire'?'row':lot[4]);
+for(let i=0;i<streetLots.length;i++){
+ const lot=streetLots[i],z=lot[0],w=lot[1],floors=lot[2],facade=lot[3],kind=lot[4];
+ placeStreetBuilding(-1,z,w,floors,facade,kind);
+ // Opposite frontage is intentionally offset and independently varied.
+ const oppositeKind=['row','shop','mansard','fire','gable','corner','row','shop'][(i+3)%8];
+ const oppositeMat=[mats.stone,mats.brick[2],mats.brick[3],mats.brick[0]][i%4];
+ placeStreetBuilding(1,z+(i%2?4:-3),Math.max(8,w+(i%3-1)*2),Math.max(2,floors+(i%3-1)),oppositeMat,oppositeKind);
 }
 // the side façades now face the avenue; the street remains open from end to end
 // low stone entrance steps and cellar grates at selected frontages
