@@ -60,25 +60,98 @@ function building(x,z,w,d,floors,facade,front,kind='row'){
  return g;
 }
 // continuous road and raised-but-flush sidewalks
-box(city,0,-.28,0,38,.45,150,mats.snow);
+box(city,0,-.28,0,60,.45,150,mats.snow);
 box(city,0,-.02,0,12,.16,150,mats.road);
 box(city,-9.2,.03,0,6,.25,150,mats.walk);box(city,9.2,.03,0,6,.25,150,mats.walk);
 for(let z=-68;z<=68;z+=17){box(city,0,.07,z,.18,.03,.18,mats.snow)}
-// six coherent street-front buildings, staggered rear masses
-building(-14, -25,13,16,4,mats.brick[0],1,'fire');
-building(0,-25,12,16,5,mats.brick[1],1,'shop');
-building(14,-25,13,16,4,mats.stone,1,'row');
-building(-14,25,13,16,4,mats.stone,-1,'row');
-building(0,25,12,16,5,mats.brick[2],-1,'fire');
-building(14,25,13,16,3,mats.brick[3],-1,'shop');
-// corner bakery and narrow side-street return
-building(-27,-5,10,14,3,mats.brick[1],1,'shop');building(27,5,10,14,3,mats.stone,-1,'row');
-// doors, shop steps, drainpipes
-for(const x of [-14,0,14]){box(city,x,1.05, (x===14?-16.6: -16.6),1.25,2.1,.18,mats.wood);cyl(city,x+5.9,0.2,-16.5,.09,13,mats.metal)}
+// continuous street canyon: two aligned rows, with a clear road and sidewalks
+function placeStreetBuilding(side,z,w,floors,facade,kind){
+ const g=building(side*20,z,w,16,floors,facade,1,kind);
+ g.rotation.y=side<0?Math.PI/2:-Math.PI/2;
+ return g;
+}
+const streetLots=[
+ [-54,13,4,mats.brick[0],'fire'],[-36,12,4,mats.brick[1],'shop'],
+ [-18,13,5,mats.stone,'row'],[0,13,4,mats.brick[2],'fire'],
+ [18,12,4,mats.brick[3],'shop'],[36,13,5,mats.brick[0],'row'],
+ [54,13,3,mats.stone,'shop']
+];
+for(const lot of streetLots){
+ placeStreetBuilding(-1,lot[0],lot[1],lot[2],lot[3],lot[4]);
+ placeStreetBuilding(1,lot[0]+(lot[0]%2?3:-3),lot[1],Math.max(3,lot[2]-1),lot[3],lot[4]==='fire'?'row':lot[4]);
+}
+// the side façades now face the avenue; the street remains open from end to end
+// low stone entrance steps and cellar grates at selected frontages
+for(const side of [-1,1])for(const z of [-45,-9,27,63]){
+ box(city,side*11.55,.18,z,.9,.28,1.25,mats.stone);
+ box(city,side*11.55,.34,z,.72,.12,1.05,mats.snow,false);
+ box(city,side*11.72,.16,z+3.1,.95,.08,.42,mats.dark,false);
+}
 // street lamps with warm lanterns
 for(const x of [-8.1,8.1])for(const z of [-48,-18,18,48]){cyl(city,x,.2,z,.12,5.2,mats.metal);box(city,x,5.1,z,.8,.55,.8,mats.warm);box(city,x,5.72,z,.55,.12,.55,mats.dark)}
 // benches, bins, snow banks
 for(const z of [-38,38]){box(city,-7,.45,z,2.2,.16,.65,mats.wood);for(const x of [-7.8,-6.2])box(city,x,.12,z,.12,.65,.12,mats.metal);cyl(city,7,.1,z,.32,.8,mats.dark)}
+// street-level life: curbs, hydrants, bins, crates, manholes and utility lines
+for(const side of [-1,1]){
+ for(let z=-68;z<=68;z+=4){
+  box(city,side*6.18,.12,z,.22,.24,3.8,mats.stone,false);
+ }
+ for(const z of [-45,-9,27,63]){
+  // period cast-iron fire hydrant
+  cyl(city,side*10.45,.12,z,.19,.72,mats.metal);
+  cyl(city,side*10.45,.78,z,.24,.13,mats.dark);
+  cyl(city,side*10.45,.38,z,.28,.14,mats.metal);
+  // refuse bin and timber delivery crates
+  box(city,side*10.85,.18,z+1.55,.72,.9,.68,mats.dark);
+  box(city,side*11.05,.2,z-1.65,.85,.58,.72,mats.wood);
+  box(city,side*11.05,.8,z-1.65,.88,.08,.75,mats.snow,false);
+ }
+ // basement vents and snow gathered against the building line
+ for(let z=-60;z<=60;z+=12){
+  box(city,side*11.78,.22,z,.12,.48,1.05,mats.dark,false);
+  const drift=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),mats.snow);
+  drift.scale.set(.85,.22,1.7);drift.position.set(side*11.8,.22,z+2.2);city.add(drift);
+ }
+}
+// iron manhole covers and subtle road repair patches
+for(let z=-58;z<=58;z+=19){
+ const cover=cyl(city,-2.8,.045,z,.48,.055,mats.dark);cover.rotation.z=Math.PI/2;
+ const cover2=cyl(city,2.8,.045,z+8,.38,.055,mats.metal);cover2.rotation.z=Math.PI/2;
+ box(city,0,.045,z+9,1.8,.025,2.8,mats.road,false);
+}
+// wooden utility poles and sagging overhead telephone wires
+for(const side of [-1,1])for(const z of [-52,-16,20,56]){
+ cyl(city,side*11.35,.15,z,.16,7.4,mats.wood);
+ box(city,side*11.35,7.15,z,.22,.16,1.55,mats.wood);
+ for(const dz of [-.48,.48])cyl(city,side*11.35+dz,7.18,z,.045,.34,mats.metal);
+}
+for(const side of [-1,1]){
+ const wirePoints=[];
+ for(let z=-52;z<=56;z+=18)wirePoints.push(new THREE.Vector3(side*11.35,7.4-Math.sin((z+52)/108*Math.PI)*.65,z));
+ const wireCurve=new THREE.CatmullRomCurve3(wirePoints);
+ city.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve,48,.025,5,false),mats.metal));
+}
+// a few bare winter street trees, deliberately spaced so they do not block façades
+function bareTree(x,z){
+ cyl(city,x,.12,z,.18,3.5,mats.wood);
+ for(let k=0;k<4;k++){
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.045,.11,2.5,6),mats.wood);
+  branch.position.set(x+(k%2?-.65:.65),2.65,z+(k<2?-.35:.35));
+  branch.rotation.z=(k%2?-.48:.48);branch.rotation.x=(k<2?.28:-.28);city.add(branch);
+ }
+ for(let k=0;k<3;k++){
+  const twig=new THREE.Mesh(new THREE.CylinderGeometry(.018,.04,1.25,5),mats.wood);
+  twig.position.set(x+(k-1)*.38,3.65,z+(k-1)*.18);twig.rotation.z=(k-1)*.5;city.add(twig);
+ }
+ const snow=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),mats.snow);
+ snow.scale.set(1.05,.12,1.05);snow.position.set(x,.16,z);city.add(snow);
+}
+for(const p of [[-9.8,-34],[9.8,-2],[-9.8,34],[9.8,58]])bareTree(p[0],p[1]);
+// small snow-covered piles at alley mouths and around street furniture
+for(const p of [[-11.4,-27],[11.4,-27],[-11.4,9],[11.4,9],[-11.4,45],[11.4,45]]){
+ const pile=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),mats.snow);
+ pile.scale.set(1.15,.38,.75);pile.position.set(p[0],.25,p[1]);city.add(pile);
+}
 // parked 1940s sedan, body built as distinct volumes
 const car=new THREE.Group();car.position.set(4,.05,8);car.rotation.y=Math.PI/2;city.add(car);
 box(car,0,.62,0,2.15,.85,4.5,new THREE.MeshStandardMaterial({color:0x26343b,metalness:.35,roughness:.48}));
