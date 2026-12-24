@@ -152,6 +152,69 @@ for(const p of [[-11.4,-27],[11.4,-27],[-11.4,9],[11.4,9],[-11.4,45],[11.4,45]])
  const pile=new THREE.Mesh(new THREE.SphereGeometry(1,9,6),mats.snow);
  pile.scale.set(1.15,.38,.75);pile.position.set(p[0],.25,p[1]);city.add(pile);
 }
+// lived-in 1940s storefront details: recessed doors, painted signs and mailboxes
+const signMaterials=[
+ new THREE.MeshStandardMaterial({color:0x263b43,roughness:.82}),
+ new THREE.MeshStandardMaterial({color:0x5a3027,roughness:.86}),
+ new THREE.MeshStandardMaterial({color:0x354735,roughness:.84})
+];
+function makeSignTexture(label){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#efe2c8';ctx.fillRect(0,0,512,128);
+ ctx.strokeStyle='#49372b';ctx.lineWidth=8;ctx.strokeRect(7,7,498,114);
+ ctx.fillStyle='#302b27';ctx.font='bold 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,66);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:tex,roughness:.8});
+}
+const shopLabels=['GROCERY','BAKERY','BARBER','MARKET','DINER','TAILOR'];
+let shopIndex=0;
+for(const side of [-1,1])for(const z of [-36,0,36]){
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(3.2,.72,.13),signMaterials[(shopIndex)%3]);
+ sign.position.set(side*11.83,3.55,z);city.add(sign);
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(3.02,.52),makeSignTexture(shopLabels[shopIndex%shopLabels.length]));
+ face.position.set(side*11.75,3.55,z+(side<0?.075:-.075));
+ face.rotation.y=side<0?Math.PI/2:-Math.PI/2;city.add(face);
+ // metal bracket and a small hanging blade sign
+ box(city,side*11.78,3.92,z, .12,.12,.8,mats.metal,false);
+ const blade=new THREE.Mesh(new THREE.BoxGeometry(.62,.95,.12),signMaterials[(shopIndex+1)%3]);
+ blade.position.set(side*11.95,3.25,z+1.55);city.add(blade);
+ shopIndex++;
+}
+// cast-iron post boxes and period street name plates
+for(const side of [-1,1])for(const z of [-54,-18,18,54]){
+ cyl(city,side*10.9,.12,z,.075,1.35,mats.metal);
+ box(city,side*10.9,1.28,z,.48,.68,.42,new THREE.MeshStandardMaterial({color:0x344c49,roughness:.7}));
+ box(city,side*10.9,1.64,z,.5,.08,.44,mats.metal);
+ box(city,side*10.9,1.43,z+.22,.22,.035,.025,mats.dark,false);
+ // enamel street-name plate on the nearest utility pole
+ box(city,side*11.18,5.25,z,.08,.38,1.25,mats.dark,false);
+}
+// stoops and cellar access: steps, handrails and basement doors
+for(const side of [-1,1])for(const z of [-45,-9,27,63]){
+ for(let step=0;step<3;step++){
+  box(city,side*(11.7+step*.34),.12+step*.16,z+1.0,.72,.18,1.5,mats.stone);
+ }
+ for(const dz of [-.62,.62]){
+  cyl(city,side*12.35,.35,z+dz,.045,1.25,mats.metal);
+ }
+ box(city,side*12.35,1.0,z+1.0,.08,.08,1.35,mats.metal);
+ box(city,side*11.9,.58,z-1.25,.78,.95,.12,mats.wood);
+}
+// narrow service alleys between selected building lots, with paving and rear gates
+for(const z of [-27,9,45]){
+ box(city,0,.015,z,5.2,.055,7.5,mats.walk,false);
+ for(const side of [-1,1]){
+  box(city,side*2.35,.65,z, .14,1.3,5.5,mats.wood);
+  box(city,side*2.35,1.35,z,.2,.12,5.6,mats.snow,false);
+  box(city,side*2.15,.42,z+2.6,.3,.85,.3,mats.metal);
+ }
+ box(city,0,.14,z,3.6,.12,.22,mats.dark,false);
+}
+// snow-cleared walking tracks and shovel piles at curb cuts
+for(const side of [-1,1])for(const z of [-54,-18,18,54]){
+ box(city,side*9.15,.18,z,1.15,.035,5.2,mats.walk,false);
+ const pile=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),mats.snow);
+ pile.scale.set(.9,.32,1.3);pile.position.set(side*8.45,.22,z+3.1);city.add(pile);
+}
 // parked 1940s sedan, body built as distinct volumes
 const car=new THREE.Group();car.position.set(4,.05,8);car.rotation.y=Math.PI/2;city.add(car);
 box(car,0,.62,0,2.15,.85,4.5,new THREE.MeshStandardMaterial({color:0x26343b,metalness:.35,roughness:.48}));
