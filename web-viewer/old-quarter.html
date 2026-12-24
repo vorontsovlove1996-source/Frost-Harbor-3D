@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#111a22"><title>Морозная Гавань — Старый квартал</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9aaebc;color:#f1f5f7;font-family:system-ui,sans-serif}#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{position:fixed;z-index:2;background:#111c28dc;border:1px solid #ffffff24;border-radius:13px;padding:11px 13px;backdrop-filter:blur(10px);box-shadow:0 6px 24px #0005}.brand{top:12px;left:12px}.brand b{display:block;font-size:13px;letter-spacing:.1em}.brand small{color:#bdcbd3;font-size:11px}.controls{top:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:56%}button{background:#263b4b;color:#fff;border:1px solid #ffffff30;border-radius:9px;padding:9px 11px;font-size:12px}.help{bottom:12px;left:12px;font-size:11px;color:#dce5e9}@media(max-width:650px){.brand{max-width:calc(100% - 24px)}.controls{top:72px;left:12px;right:12px;max-width:none;justify-content:flex-start}.help{max-width:calc(100% - 24px);font-size:10px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
+<div id="view"></div><div class="panel brand"><b>FROST HARBOR · DISTRICT 01</b><small>Исторический квартал · архитектурный прототип 01</small></div>
+<div class="panel controls"><button id="street">Вид с улицы</button><button id="elevated">Общий вид</button><button id="night">Зимний вечер</button><button id="export">Экспорт GLB</button></div>
+<div class="panel help">Поворот — один палец · масштаб — двумя пальцами · перетаскивание — двумя пальцами</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aafbd);scene.fog=new THREE.Fog(0x9aafbd,75,190);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,500);camera.position.set(31,23,42);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.querySelector('#view').appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,7,0);controls.maxPolarAngle=Math.PI*.48;controls.minDistance=9;controls.maxDistance=100;
+const hemi=new THREE.HemisphereLight(0xdceaff,0x55515a,1.7);scene.add(hemi);const sun=new THREE.DirectionalLight(0xffdfbd,2.1);sun.position.set(-35,55,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const mats={snow:new THREE.MeshStandardMaterial({color:0xe5eaeb,roughness:.96}),road:new THREE.MeshStandardMaterial({color:0x30383e,roughness:.98}),walk:new THREE.MeshStandardMaterial({color:0x858b8c,roughness:1}),brick:[0x70483d,0x86594a,0x5d4b45,0x9a7963].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.94})),stone:new THREE.MeshStandardMaterial({color:0xaaa397,roughness:.9}),dark:new THREE.MeshStandardMaterial({color:0x292f33,roughness:.78}),metal:new THREE.MeshStandardMaterial({color:0x333b40,metalness:.55,roughness:.5}),glass:new THREE.MeshStandardMaterial({color:0x526d7a,roughness:.25,metalness:.25}),warm:new THREE.MeshStandardMaterial({color:0xffbd63,emissive:0xff8a2c,emissiveIntensity:.42,roughness:.35}),wood:new THREE.MeshStandardMaterial({color:0x493027,roughness:.85}),roof:new THREE.MeshStandardMaterial({color:0x343a3e,roughness:.9}),water:new THREE.MeshStandardMaterial({color:0x354f60,roughness:.35})};
+const city=new THREE.Group();scene.add(city);
+function box(p,x,y,z,w,h,d,m,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
+function cyl(p,x,y,z,r,h,m){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,10),m);o.position.set(x,y+h/2,z);o.castShadow=true;p.add(o);return o}
+function building(x,z,w,d,floors,facade,front,kind='row'){
+ const g=new THREE.Group();g.position.set(x,0,z);city.add(g);const h=floors*3.35;
+ box(g,0,.0,0,w,.65,d,mats.stone);box(g,0,.65,0,w,h,d,facade);
+ // basement courses and cornice
+ box(g,0,1.05,front*(d/2+.11),w,.22,.22,mats.dark);
+ for(let y=3.45;y<h;y+=3.35)box(g,0,y,front*(d/2+.08),w+.18,.13,.16,mats.stone);
+ box(g,0,h+.12,0,w+.55,.32,d+.55,mats.dark);box(g,0,h+.34,0,w+.2,.14,d+.2,mats.snow);
+ // parapet and snow-loaded roof
+ box(g,0,h+.48,0,w-.7,.22,d-.7,mats.roof);box(g,0,h+.62,0,w-.8,.12,d-.8,mats.snow);
+ // facade windows: consistent grid, recessed surrounds, sills, lintels
+ const cols=Math.max(2,Math.floor(w/2.65));
+ for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){
+  const xx=-w/2+(c+.5)*w/cols, yy=1.55+f*3.35;
+  const ww=f===0&&kind==='shop'?1.65:1.02, wh=f===0&&kind==='shop'?2.35:1.55;
+  box(g,xx,yy,front*(d/2+.055),ww+.22,wh+.22,.12,mats.dark,false);
+  box(g,xx,yy+.02,front*(d/2+.13),ww,wh,.06,(f===0&&kind==='shop')?mats.warm:((c+f)%5===0?mats.warm:mats.glass),false);
+  box(g,xx,yy-wh/2-.16,front*(d/2+.17),ww+.3,.16,.28,mats.stone);
+  box(g,xx,yy+wh/2+.15,front*(d/2+.17),ww+.28,.14,.24,mats.stone);
+  if(f>0){box(g,xx,yy,front*(d/2+.24),.07,wh,.08,mats.dark,false)}
+ }
+ // vertical brick piers and corner quoins
+ for(let x0=-w/2+.18;x0<=w/2-.1;x0+=w/2-.18)box(g,x0,h/2,front*(d/2+.12),.22,h-.3,.2,mats.dark);
+ if(kind==='shop'){
+  box(g,0,3.05,front*(d/2+.22),w*.82,.42,.3,mats.wood);
+  box(g,0,3.31,front*(d/2+.4),w*.78,.06,.04,mats.warm,false);
+  // striped awning
+  box(g,0,2.65,front*(d/2+.56),w*.86,.13,.8,mats.wood);
+  for(let a=-w*.4;a<w*.4;a+=.7)box(g,a,2.65,front*(d/2+.58),.035,.15,.82,mats.snow,false);
+ }
+ // attached fire escape on selected upper facade
+ if(kind==='fire'){
+  for(let f=1;f<floors;f+=2){const yy=1.2+f*3.35;box(g,0,yy,front*(d/2+.72),w*.68,.13,1.05,mats.metal);box(g,-w*.34,yy+.48,front*(d/2+.72),.09,.95,.09,mats.metal);box(g,w*.34,yy+.48,front*(d/2+.72),.09,.95,.09,mats.metal);box(g,0,yy+.92,front*(d/2+.72),w*.68,.08,.09,mats.metal)}
+  // ladder
+  box(g,w*.39,h*.47,front*(d/2+.72),.12,h*.75,.12,mats.metal);
+ }
+ // roof chimneys
+ for(let q=-1;q<=1;q+=2){box(g,q*w*.32,h+.82,0,.8,1.35,.8,mats.brick[1]);box(g,q*w*.32,h+1.52,0,1,.12,1,mats.snow)}
+ return g;
+}
+// continuous road and raised-but-flush sidewalks
+box(city,0,-.28,0,38,.45,150,mats.snow);
+box(city,0,-.02,0,12,.16,150,mats.road);
+box(city,-9.2,.03,0,6,.25,150,mats.walk);box(city,9.2,.03,0,6,.25,150,mats.walk);
+for(let z=-68;z<=68;z+=17){box(city,0,.07,z,.18,.03,.18,mats.snow)}
+// six coherent street-front buildings, staggered rear masses
+building(-14, -25,13,16,4,mats.brick[0],1,'fire');
+building(0,-25,12,16,5,mats.brick[1],1,'shop');
+building(14,-25,13,16,4,mats.stone,1,'row');
+building(-14,25,13,16,4,mats.stone,-1,'row');
+building(0,25,12,16,5,mats.brick[2],-1,'fire');
+building(14,25,13,16,3,mats.brick[3],-1,'shop');
+// corner bakery and narrow side-street return
+building(-27,-5,10,14,3,mats.brick[1],1,'shop');building(27,5,10,14,3,mats.stone,-1,'row');
+// doors, shop steps, drainpipes
+for(const x of [-14,0,14]){box(city,x,1.05, (x===14?-16.6: -16.6),1.25,2.1,.18,mats.wood);cyl(city,x+5.9,0.2,-16.5,.09,13,mats.metal)}
+// street lamps with warm lanterns
+for(const x of [-8.1,8.1])for(const z of [-48,-18,18,48]){cyl(city,x,.2,z,.12,5.2,mats.metal);box(city,x,5.1,z,.8,.55,.8,mats.warm);box(city,x,5.72,z,.55,.12,.55,mats.dark)}
+// benches, bins, snow banks
+for(const z of [-38,38]){box(city,-7,.45,z,2.2,.16,.65,mats.wood);for(const x of [-7.8,-6.2])box(city,x,.12,z,.12,.65,.12,mats.metal);cyl(city,7,.1,z,.32,.8,mats.dark)}
+// parked 1940s sedan, body built as distinct volumes
+const car=new THREE.Group();car.position.set(4,.05,8);car.rotation.y=Math.PI/2;city.add(car);
+box(car,0,.62,0,2.15,.85,4.5,new THREE.MeshStandardMaterial({color:0x26343b,metalness:.35,roughness:.48}));
+box(car,0,1.35,-.2,1.82,.9,2.35,new THREE.MeshStandardMaterial({color:0x394b54,metalness:.3,roughness:.4}));
+box(car,0,1.1,-2.27,1.95,.42,.15,mats.dark);box(car,0,1.1,2.27,1.95,.42,.15,mats.dark);
+for(const x of [-1.12,1.12])for(const z of [-1.45,1.45]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,16),mats.dark);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.43,z);car.add(wheel)}
+// snowy curb piles and rooftop drifts
+for(let i=0;i<32;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),mats.snow);s.scale.set(1.2+Math.random()*1.5,.28,.7);s.position.set((Math.random()-.5)*16,.23,-68+i*4.3);city.add(s)}
+// subtle snowfall
+const sg=new THREE.BufferGeometry(),points=[];for(let i=0;i<650;i++)points.push((Math.random()-.5)*55,Math.random()*35,(Math.random()-.5)*115);sg.setAttribute('position',new THREE.Float32BufferAttribute(points,3));const flakes=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.12,transparent:true,opacity:.8}));scene.add(flakes);
+function viewStreet(){camera.position.set(19,8,32);controls.target.set(0,7,0);controls.update()}
+function viewHigh(){camera.position.set(34,34,48);controls.target.set(0,7,0);controls.update()}
+document.querySelector('#street').onclick=viewStreet;document.querySelector('#elevated').onclick=viewHigh;
+let evening=false;document.querySelector('#night').onclick=()=>{evening=!evening;scene.background.set(evening?0x273747:0x9aafbd);scene.fog.color.set(evening?0x273747:0x9aafbd);hemi.intensity=evening?0.65:1.7;sun.intensity=evening?.45:2.1;sun.color.set(evening?0x9ab8e0:0xffdfbd);mats.warm.emissiveIntensity=evening?1.8:.42};
+document.querySelector('#export').onclick=()=>{const b=document.querySelector('#export');b.disabled=true;b.textContent='Экспорт…';new GLTFExporter().parse(city,r=>{const blob=new Blob([r],{type:'model/gltf-binary'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='Frost_Harbor_Old_Quarter_01.glb';a.click();URL.revokeObjectURL(u);b.disabled=false;b.textContent='Экспорт GLB'},e=>{alert(String(e));b.disabled=false;b.textContent='Экспорт GLB'},{binary:true})};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime(),a=sg.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.035;if(y<0)y=35;a.setY(i,y)}a.needsUpdate=true;flakes.position.x=Math.sin(t*.12)*1.5;controls.update();renderer.render(scene,camera)}animate();
+</script></body></html>
